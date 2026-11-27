@@ -44,6 +44,22 @@ public sealed class InputTests
     }
 
     [Fact]
+    public void Pointer_motion_during_controller_navigation_does_not_toggle_modes()
+    {
+        var tracker = new InputModeTracker();
+        tracker.ControllerUsed(Start);
+        for (int i = 1; i <= 8; i++)
+        {
+            var now = Start.AddMilliseconds(100 * i);
+            tracker.ControllerUsed(now);
+            tracker.MouseMoved(40 * i, 10, now.AddMilliseconds(10));
+            Assert.Equal(InputMode.Controller, tracker.Mode);
+        }
+        tracker.MouseMoved(400, 10, Start.AddSeconds(2));
+        Assert.Equal(InputMode.MouseKeyboard, tracker.Mode);
+    }
+
+    [Fact]
     public void Held_directions_repeat_after_a_pause()
     {
         var gate = new RepeatGate();

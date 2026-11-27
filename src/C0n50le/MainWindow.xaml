@@ -35,7 +35,7 @@
         <Rectangle Fill="{StaticResource ShelfTopBrush}" IsHitTestVisible="False" Height="320" VerticalAlignment="Top"/>
         <Rectangle x:Name="PageDim" Fill="{StaticResource DimBrush}" Opacity="0" IsHitTestVisible="False"/>
 
-        <Viewbox x:Name="ScaleBox" Stretch="Uniform">
+        <Viewbox x:Name="ScaleBox" Stretch="Uniform" Opacity="0">
             <Grid x:Name="Stage" Width="1920" Height="1080">
 
                 <!-- ───────── Home: the top shelf above, the dock of games at the bottom ───────── -->
@@ -139,6 +139,9 @@
                         </Button>
                         <Button x:Name="DesktopPill" Style="{StaticResource TvAppBarButton}" Click="OnDesktopClick">
                             <FontIcon Glyph="&#xE73F;" FontSize="22"/>
+                        </Button>
+                        <Button x:Name="PowerPill" Style="{StaticResource TvAppBarButton}" Click="OnPowerClick">
+                            <FontIcon Glyph="&#xE7E8;" FontSize="22"/>
                         </Button>
                     </StackPanel>
                 </ContentControl>

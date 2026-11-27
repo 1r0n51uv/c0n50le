@@ -27,7 +27,7 @@ public sealed partial class MainWindow
 
     private void InitializeInput()
     {
-        _input.Changed += mode => DispatcherQueue.TryEnqueue(() => ApplyInputMode(mode));
+        _input.Changed += ApplyInputMode;
         Root.PointerMoved += (_, args) =>
         {
             if (args.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
@@ -44,6 +44,8 @@ public sealed partial class MainWindow
         };
         SystemPill.GotFocus += (_, _) => UpdateTopBar();
         DesktopPill.GotFocus += (_, _) => UpdateTopBar();
+        PowerPill.GotFocus += (_, _) => UpdateTopBar();
+        PowerPill.LostFocus += (_, _) => DispatcherQueue.TryEnqueue(UpdateTopBar);
         SystemPill.LostFocus += (_, _) => DispatcherQueue.TryEnqueue(UpdateTopBar);
         DesktopPill.LostFocus += (_, _) => DispatcherQueue.TryEnqueue(UpdateTopBar);
         Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, args) =>
@@ -51,6 +53,11 @@ public sealed partial class MainWindow
             if (args.Pointer.PointerDeviceType == PointerDeviceType.Mouse) _input.MouseClicked();
         }), true);
         Root.PointerWheelChanged += (_, _) => _input.MouseWheel();
+        Root.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key is >= VirtualKey.GamepadA and <= VirtualKey.GamepadRightThumbstickLeft)
+                args.Handled = true;
+        };
         Root.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(OnKeyDown), true);
         Home.Mode = _input.Mode;
     }
@@ -80,10 +87,9 @@ public sealed partial class MainWindow
         _lastPad = pad;
         UpdateControllerTest(pad);
 
-        // The shortcut back to the home works from anywhere, a game in front included.
-        if (ShortcutChoices.Triggered(_prefs.ControllerShortcut, previous, pad.Held) && (!IsForeground || _session is not null))
+        if (ShortcutChoices.Triggered(_prefs.ControllerShortcut, previous, pad.Held))
         {
-            ShowHome();
+            ToggleHome();
             return;
         }
         // The screenshot combination works from anywhere too, a game in front above all.

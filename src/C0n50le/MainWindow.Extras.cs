@@ -28,6 +28,7 @@ public sealed partial class MainWindow
         if (!Intro.ShouldShow(_prefs.Intro, AppWindow.IsVisible, _prefs.ReduceMotion || !Motion.Enabled(false)))
         {
             AnimateHomeArrival();
+            ScaleBox.Opacity = 1;
             UpdateMusic(true);
             OfferTour();
             return;
@@ -49,6 +50,7 @@ public sealed partial class MainWindow
         }
         IntroLayer.Visibility = Visibility.Collapsed;
         AnimateHomeArrival();
+        ScaleBox.Opacity = 1;
         ElementCompositionPreview.GetElementVisual(IntroLayer).Opacity = 1;
         UpdateMusic(IsForeground);
         FocusSelection();

@@ -97,7 +97,7 @@ public sealed partial class MainWindow : Window
         if (_started) return;
         _started = true;
         _tray = new TrayIcon(() => DispatcherQueue.TryEnqueue(() => ShowHome()), () => DispatcherQueue.TryEnqueue(ExitApp));
-        ReturnHotkey.Hook(_handle, () => DispatcherQueue.TryEnqueue(() => ShowHome()));
+        ReturnHotkey.Hook(_handle, () => DispatcherQueue.TryEnqueue(ToggleHome));
         RegisterKeyboardShortcut(report: false);
         _clockTimer.Start();
         _updateTimer.Start();
@@ -119,6 +119,7 @@ public sealed partial class MainWindow : Window
     {
         if (_exiting) return;
         var firstShow = !_shownOnce;
+        var returning = !firstShow && (!AppWindow.IsVisible || !IsForeground);
         _shownOnce = true;
         AppWindow.Show();
         Activate();
@@ -130,9 +131,19 @@ public sealed partial class MainWindow : Window
         DispatcherQueue.TryEnqueue(() =>
         {
             if (_session is not null) RefreshHero();
-            if (!firstShow) AnimateHomeArrival();
+            if (returning) AnimateHomeArrival();
             if (!IsOverlayOpen && !PageOpen && !IntroVisible) FocusSelection();
         });
+    }
+
+    private void ToggleHome()
+    {
+        if (!AppWindow.IsVisible || !IsForeground)
+            ShowHome();
+        else if (_session is null || _session.Resume())
+            HideHome();
+        else
+            ShowToast(Strings.Get("WindowNotReady"));
     }
 
     private void PlaceWindow()
@@ -206,6 +217,8 @@ public sealed partial class MainWindow : Window
 
     private void Shutdown()
     {
+        if (_shutdownComplete) return;
+        _shutdownComplete = true;
         _exiting = true;
         Strings.Changed -= ApplyTexts;
         // A recording still running is finished, so the file stays playable.
@@ -255,6 +268,7 @@ public sealed partial class MainWindow : Window
         IntroTagline.Text = Strings.Get("IntroTagline").ToUpperInvariant();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SystemPill, Strings.Get("System"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(DesktopPill, Strings.Get("BackToDesktop"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PowerPill, Strings.Get("ExitApp"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SystemBack, Strings.Get("HintBack"));
         UpdateInputLabel();
         Home.RefreshTexts();
@@ -265,6 +279,16 @@ public sealed partial class MainWindow : Window
     }
 
     private void OnSystemClick(object sender, RoutedEventArgs e) => OpenSystem();
+
+    private bool _shutdownComplete;
+
+    private async void OnPowerClick(object sender, RoutedEventArgs e)
+    {
+        if (IsOverlayOpen) return;
+        var message = Strings.Get(_session is null ? "ExitAppPrompt" : "ExitWhileRunning");
+        if (await AlertAsync(Strings.Get("ExitApp"), message, null, Strings.Get("Cancel"), Strings.Get("ExitApp")) == 1)
+            ExitApp();
+    }
 
     private void OnDesktopClick(object sender, RoutedEventArgs e)
     {

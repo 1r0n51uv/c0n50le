@@ -329,6 +329,7 @@ public sealed partial class MainWindow
         if (index < 0 || index >= _games.Count || (index == _selected && !_heroShowsAction)) return;
         _selected = index;
         RefreshHero();
+        if (_loadedOnce && !IntroVisible) Motion.Entrance(Hero, _prefs.ReduceMotion);
     }
 
     /// <summary>Add and Settings have no artwork: the top shelf shows what they do, over the last game's picture.</summary>
@@ -394,7 +395,6 @@ public sealed partial class MainWindow
         ShowBackdrop(background);
         RestartBackdropRotation();
         _ = UpdatePaletteAsync(background ?? media?.Card);
-        Motion.Entrance(Hero, _prefs.ReduceMotion);
         UpdateCards();
         if (fetch) ScheduleArtwork(game);
     }

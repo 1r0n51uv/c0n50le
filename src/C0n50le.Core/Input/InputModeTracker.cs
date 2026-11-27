@@ -31,7 +31,15 @@ public sealed class InputModeTracker
     public event Action<InputMode>? Changed;
 
     /// <summary>Any controller activity: a button or a stick past the dead zone.</summary>
-    public void ControllerUsed() => Set(InputMode.Controller);
+    private DateTimeOffset _lastControllerActivity = DateTimeOffset.MinValue;
+
+    public void ControllerUsed() => ControllerUsed(DateTimeOffset.Now);
+
+    public void ControllerUsed(DateTimeOffset now)
+    {
+        _lastControllerActivity = now;
+        Set(InputMode.Controller);
+    }
 
     public void KeyPressed() => Set(InputMode.MouseKeyboard);
 
@@ -41,6 +49,13 @@ public sealed class InputModeTracker
 
     public void MouseMoved(double x, double y, DateTimeOffset now)
     {
+        if (Mode == InputMode.Controller && now - _lastControllerActivity < MouseWindow)
+        {
+            _lastPoint = (x, y);
+            _travelStart = now;
+            _travel = 0;
+            return;
+        }
         if (_lastPoint is not { } last)
         {
             _lastPoint = (x, y);
