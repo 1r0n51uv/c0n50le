@@ -435,6 +435,7 @@ public sealed partial class MainWindow
     {
         Toggle("ShowWidgets", "ShowWidgetsBody", _prefs.ShowWidgets, on => { _prefs.ShowWidgets = on; ApplyWidgets(reload: on); });
         Toggle("ShowWeather", "ShowWeatherBody", _prefs.ShowWeather, on => { _prefs.ShowWeather = on; ApplyWidgets(reload: on); });
+        Toggle("ShowBatteries", "ShowBatteriesBody", _prefs.ShowBatteries, on => { _prefs.ShowBatteries = on; ApplyWidgets(reload: false); });
         Toggle("ShowNews", "ShowNewsBody", _prefs.ShowNews, on => { _prefs.ShowNews = on; ApplyWidgets(reload: on); });
         Toggle("ShowGallery", "ShowGalleryBody", _prefs.ShowGallery, on => { _prefs.ShowGallery = on; ApplyWidgets(reload: on); });
         ActionRow("WeatherCity", "WeatherCityBody", _prefs.WeatherCity.Length > 0 ? _prefs.WeatherCity : Strings.Get("NotSet"), async () =>

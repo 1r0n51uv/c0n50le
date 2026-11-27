@@ -107,7 +107,13 @@ public static class HomeMusic
             AudioCategory = MediaPlayerAudioCategory.GameMedia
         };
         // A player that fails says so in the log, instead of the home just staying silent.
-        player.MediaFailed += (_, args) => AppLog.Write($"Musica: errore {args.Error} {args.ErrorMessage} {args.ExtendedErrorCode?.Message}");
+        player.MediaFailed += (failed, args) =>
+        {
+            AppLog.Write($"Musica: errore {args.Error} {args.ErrorMessage.Trim()}");
+            // No speakers at the moment (a TV off, a headset unplugged): drop this player, the next return to the home tries again.
+            if (ReferenceEquals(_player, failed)) { _player = null; _wanted = false; }
+            failed.Dispose();
+        };
         player.MediaOpened += (_, _) => AppLog.Write("Musica: pronta");
         return player;
     }

@@ -34,3 +34,11 @@ dell'uso e restano nella cartella dei dati dell'utente; non sono distribuiti con
 ## Componenti
 
 Windows App SDK e WinUI 3 (Microsoft, MIT), CommunityToolkit.Mvvm (.NET Foundation, MIT), H.NotifyIcon (MIT).
+
+## Componenti aggiunti
+
+- [JoyChromium](https://github.com/lippdev/joychromium) (MIT): il browser per la TV. Non è incluso nel setup:
+  c0n50le scarica l'installer ufficiale dalle release del progetto, ne verifica lo SHA-256 e lo installa per l'utente.
+- [Opus-MT en-it](https://huggingface.co/Helsinki-NLP/opus-mt-en-it) di Helsinki-NLP (Apache-2.0), nella conversione
+  ONNX di [Xenova/opus-mt-en-it](https://huggingface.co/Xenova/opus-mt-en-it): il traduttore offline, scaricato al primo uso.
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT): esegue il traduttore sul PC.

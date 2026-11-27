@@ -16,6 +16,10 @@ public sealed class Preferences
     public bool ScanEpic { get; set; } = true;
     /// <summary>The starter cards (well-known games to look at) next to your own.</summary>
     public bool ShowPresets { get; set; } = true;
+    /// <summary>The widget with the charge of the connected controllers and devices.</summary>
+    public bool ShowBatteries { get; set; } = true;
+    /// <summary>The TV browser (JoyChromium) installs with the app, on its first start.</summary>
+    public bool InstallBrowser { get; set; } = true;
     /// <summary>Italian descriptions translated from LaunchBox on this PC (the model is downloaded once).</summary>
     public bool OfflineTranslation { get; set; } = true;
     public List<Game> Manual { get; set; } = [];

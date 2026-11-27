@@ -119,8 +119,8 @@ public sealed partial class MainWindow
         if ((pressed & ControllerButtons.Back) != 0) GoBack();
         if ((pressed & ControllerButtons.Y) != 0) OpenOptions();
         if ((pressed & ControllerButtons.Menu) != 0) ToggleSystem();
-        if ((pressed & ControllerButtons.LeftShoulder) != 0) StepCategory(-1);
-        if ((pressed & ControllerButtons.RightShoulder) != 0) StepCategory(1);
+        if ((pressed & ControllerButtons.LeftShoulder) != 0) { if (ViewerOpen) StepGalleryViewer(-1); else StepCategory(-1); }
+        if ((pressed & ControllerButtons.RightShoulder) != 0) { if (ViewerOpen) StepGalleryViewer(1); else StepCategory(1); }
     }
 
     private bool _capturing;

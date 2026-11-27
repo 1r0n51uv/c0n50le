@@ -31,7 +31,7 @@ public sealed partial class MainWindow
     private readonly CancellationTokenSource _descriptionLifetime = new();
     private List<Game> _games = [];
     private List<Game> _detected = [];
-    private Tile? _addTile, _systemTile;
+    private Tile? _addTile, _systemTile, _browserTile;
     private int _selected = -1;
     private bool _scanning, _loadedOnce;
     private GameSession? _session;
@@ -88,6 +88,7 @@ public sealed partial class MainWindow
             if (firstLoad)
             {
                 _loadedOnce = true;
+                PrepareBrowser();
                 if (_prefs.PruneArt(_paths.ArtFolder) is > 0 and var removed) AppLog.Write($"Immagini rimosse: {removed}");
             }
             _ = PrefetchArtworkAsync();
@@ -114,6 +115,8 @@ public sealed partial class MainWindow
         }
         _addTile = ActionTile("", Strings.Get("AddGame"), Strings.Get("AddGameBody"), async () => await AddGameAsync());
         _systemTile = ActionTile("", Strings.Get("System"), Strings.Get("SystemCardBody"), OpenSystem);
+        _browserTile = ActionTile("\uE774", Strings.Get("Browser"), Strings.Get("BrowserCardBody"), () => _ = OpenBrowserAsync());
+        DockRow.Children.Add(Host(_browserTile));
         DockRow.Children.Add(Host(_addTile));
         if (_prefs.ShowSystemCard) DockRow.Children.Add(Host(_systemTile));
         UpdateCards();
@@ -181,6 +184,29 @@ public sealed partial class MainWindow
         return tile;
     }
 
+    /// <summary>
+    /// The TV browser: opens full screen when installed; otherwise installs it (it comes with c0n50le and installs on
+    /// first start) and then opens it.
+    /// </summary>
+    private async Task OpenBrowserAsync()
+    {
+        if (BrowserService.Open()) return;
+        if (!BrowserService.IsInstalling) ShowToast(Strings.Get("BrowserInstalling"));
+        else ShowToast(Strings.Format("BrowserProgress", (int)Math.Round(BrowserService.Progress * 100)));
+        if (!await BrowserService.EnsureInstalledAsync())
+        {
+            ShowToast(Strings.Get("BrowserFailed"));
+            return;
+        }
+        if (IsForeground) BrowserService.Open();
+    }
+
+    /// <summary>On the first start the browser installs in the background, so the dock's card opens it at once.</summary>
+    private void PrepareBrowser()
+    {
+        if (!_prefs.InstallBrowser || BrowserService.IsInstalled || BrowserService.IsInstalling) return;
+        _ = BrowserService.EnsureInstalledAsync();
+    }
     /// <summary>The tvOS focus on a card: it grows by 22% with a soft lifted shadow, and its title appears below.</summary>
     private void AddFocusLift(Tile tile)
     {

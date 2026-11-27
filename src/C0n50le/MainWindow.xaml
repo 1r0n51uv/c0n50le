@@ -83,12 +83,20 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            <ContentControl x:Name="WeatherWidget" Style="{StaticResource GlassPanel}" CornerRadius="30" Padding="28,22"/>
+                            <!-- Two small widgets side by side: the weather and the charge of the connected devices. -->
+                            <Grid x:Name="SmallWidgets" ColumnSpacing="18" Height="150">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <ContentControl x:Name="WeatherWidget" Style="{StaticResource GlassPanel}" CornerRadius="30" Padding="22,18"/>
+                                <ContentControl x:Name="BatteryWidget" Grid.Column="1" Style="{StaticResource GlassPanel}" CornerRadius="30" Padding="22,18"/>
+                            </Grid>
                             <ContentControl x:Name="NewsWidget" Grid.Row="1" Style="{StaticResource GlassPanel}" CornerRadius="30" Padding="28,22"/>
-                            <Grid x:Name="GalleryWidget" Grid.Row="2" CornerRadius="30" Height="260" VerticalAlignment="Top" Background="{StaticResource ControlBrush}">
-                                <Border x:Name="GallerySkeleton" Background="{StaticResource GlyphCircleBrush}" Visibility="Collapsed"/>
+                            <!-- The gallery sits on its own glass card, like the other widgets; the pictures inset on it. -->
+                            <ContentControl x:Name="GalleryCard" Grid.Row="2" Style="{StaticResource GlassPanel}" CornerRadius="30" Height="280"
+                                            VerticalAlignment="Top" Padding="10" Visibility="{Binding Visibility, ElementName=GalleryWidget}"/>
+                            <Grid x:Name="GalleryWidget" Grid.Row="2" CornerRadius="22" Height="260" Margin="10" VerticalAlignment="Top">
+                                <Border x:Name="GallerySkeleton" CornerRadius="22" Background="{StaticResource GlyphCircleBrush}" Visibility="Collapsed"/>
                                 <!-- The newest four screenshots and videos, as one piece: selecting it opens the viewer. -->
-                                <Button x:Name="GalleryOpen" Style="{StaticResource TvCard}" Width="Auto" Height="Auto" CornerRadius="30"
+                                <Button x:Name="GalleryOpen" Style="{StaticResource TvCard}" Width="Auto" Height="Auto" CornerRadius="22"
                                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                         VerticalContentAlignment="Stretch" Background="Transparent" Click="OnGalleryOpen">
                                     <Grid x:Name="GalleryGrid" RowSpacing="6" ColumnSpacing="6">
@@ -246,8 +254,35 @@
                 <!-- ───────── Gallery viewer: one picture large, the previous and next ones with ←/→ or the buttons ───────── -->
                 <Grid x:Name="GalleryViewer" Visibility="Collapsed" Background="#F2000000" Tapped="OnGalleryViewerTapped">
                     <Image x:Name="GalleryViewerImage" Stretch="Uniform" Margin="190,90,190,150"/>
-                    <MediaPlayerElement x:Name="GalleryViewerVideo" Margin="190,90,190,150" AreTransportControlsEnabled="True"
+                    <MediaPlayerElement x:Name="GalleryViewerVideo" Margin="190,90,190,230" AreTransportControlsEnabled="False"
                                         AutoPlay="True" Visibility="Collapsed"/>
+                    <!-- Video controls, in the home's style and reachable with the controller: back 10 s, play, ahead 10 s, sound. -->
+                    <StackPanel x:Name="GalleryVideoBar" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,132" Spacing="14"
+                                Visibility="Collapsed" Width="900">
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="GalleryVideoTime" FontSize="18" Foreground="#CCFFFFFF" VerticalAlignment="Center"/>
+                            <ProgressBar x:Name="GalleryVideoProgress" Grid.Column="1" Minimum="0" Maximum="1" Height="6" VerticalAlignment="Center"
+                                         Foreground="White" Background="#40FFFFFF" CornerRadius="3"/>
+                            <TextBlock x:Name="GalleryVideoLength" Grid.Column="2" FontSize="18" Foreground="#CCFFFFFF" VerticalAlignment="Center"/>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="18">
+                            <Button x:Name="GalleryVideoBack" Style="{StaticResource TvIconButton}" Click="OnGalleryVideoBack">
+                                <FontIcon Glyph="&#xED3C;" FontSize="24"/>
+                            </Button>
+                            <Button x:Name="GalleryVideoPlay" Style="{StaticResource TvIconButton}" Width="76" Height="76" CornerRadius="38" Click="OnGalleryVideoPlay">
+                                <FontIcon x:Name="GalleryVideoPlayGlyph" Glyph="&#xE769;" FontSize="28"/>
+                            </Button>
+                            <Button x:Name="GalleryVideoAhead" Style="{StaticResource TvIconButton}" Click="OnGalleryVideoAhead">
+                                <FontIcon Glyph="&#xED3D;" FontSize="24"/>
+                            </Button>
+                            <Button x:Name="GalleryVideoSound" Style="{StaticResource TvIconButton}" Click="OnGalleryVideoSound">
+                                <FontIcon x:Name="GalleryVideoSoundGlyph" Glyph="&#xE767;" FontSize="24"/>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
                     <Button x:Name="GalleryViewerClose" Style="{StaticResource TvIconButton}" HorizontalAlignment="Right" VerticalAlignment="Top"
                             Margin="0,48,70,0" Click="OnGalleryClose">
                         <FontIcon Glyph="&#xE711;" FontSize="24"/>

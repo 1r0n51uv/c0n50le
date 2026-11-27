@@ -162,7 +162,9 @@ public sealed class StartupAndSoundTests
         Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(wav, 0, 4));
         Assert.Equal(wav.Length - 8, BitConverter.ToInt32(wav, 4));
         var samples = UiSoundSynth.Samples(sound);
-        Assert.InRange(samples.Length / (double)UiSoundSynth.SampleRate, 0.03, 1.0);
+        // Interface sounds stay under a second; only the opening rings longer, under the name.
+        Assert.InRange(samples.Length / (double)UiSoundSynth.SampleRate, 0.03, sound == UiSound.Boot ? 4.0 : 1.0);
+        Assert.True(samples.Max(Math.Abs) > 0.05, "audible");
         Assert.All(samples, sample => Assert.InRange(sample, -0.5f, 0.5f));
     }
 

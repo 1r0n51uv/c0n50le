@@ -60,11 +60,19 @@ public sealed partial class MainWindow
     private void ApplyWidgets(bool reload)
     {
         if (_feedTimer is null || _galleryTimer is null) return;
-        var show = _prefs.ShowWidgets && (_prefs.ShowWeather || _prefs.ShowNews || _prefs.ShowGallery);
+        var show = _prefs.ShowWidgets && (_prefs.ShowWeather || _prefs.ShowBatteries || _prefs.ShowNews || _prefs.ShowGallery);
         WidgetColumn.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         WeatherWidget.Visibility = _prefs.ShowWeather ? Visibility.Visible : Visibility.Collapsed;
+        BatteryWidget.Visibility = _prefs.ShowBatteries ? Visibility.Visible : Visibility.Collapsed;
+        SmallWidgets.Visibility = _prefs.ShowWeather || _prefs.ShowBatteries ? Visibility.Visible : Visibility.Collapsed;
+        // One of the two alone takes the whole row.
+        Grid.SetColumnSpan(WeatherWidget, _prefs.ShowBatteries ? 1 : 2);
+        Grid.SetColumn(BatteryWidget, _prefs.ShowWeather ? 1 : 0);
+        Grid.SetColumnSpan(BatteryWidget, _prefs.ShowWeather ? 1 : 2);
         NewsWidget.Visibility = _prefs.ShowNews ? Visibility.Visible : Visibility.Collapsed;
         GalleryWidget.Visibility = _prefs.ShowGallery ? Visibility.Visible : Visibility.Collapsed;
+        if (show && _prefs.ShowBatteries) StartBatteries();
+        else _batteryTimer?.Stop();
         if (!show)
         {
             _feedTimer.Stop();
@@ -135,28 +143,15 @@ public sealed partial class MainWindow
 
     private static FrameworkElement WeatherSkeleton()
     {
-        var grid = new Grid { ColumnSpacing = 20 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(new Border
-        {
-            Width = 56, Height = 56, CornerRadius = new CornerRadius(28), VerticalAlignment = VerticalAlignment.Center,
-            Background = ThemeManager.Brush("GlyphCircleBrush")
-        });
-        var lines = new StackPanel { Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-        lines.Children.Add(Bone(150, 22));
-        lines.Children.Add(Bone(110, 16));
-        lines.Children.Add(Bone(170, 14));
-        Grid.SetColumn(lines, 1);
-        grid.Children.Add(lines);
-        var now = Bone(84, 52, 12);
-        now.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(now, 2);
-        grid.Children.Add(now);
-        return Pulse(grid);
+        var panel = new StackPanel { Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+        var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        top.Children.Add(new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(18), Background = ThemeManager.Brush("GlyphCircleBrush") });
+        top.Children.Add(Bone(70, 36, 10));
+        panel.Children.Add(top);
+        panel.Children.Add(Bone(120, 16));
+        panel.Children.Add(Bone(90, 12));
+        return Pulse(panel);
     }
-
     private static FrameworkElement NewsSkeleton()
     {
         var panel = new StackPanel { Spacing = 12 };
@@ -197,45 +192,114 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>The weather, small: the sky and the temperature, then the place and the day's range.</summary>
     private FrameworkElement WeatherView(WeatherReport report)
     {
-        var grid = new Grid { ColumnSpacing = 20 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(new TextBlock
+        var panel = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        top.Children.Add(new TextBlock
         {
-            Text = WeatherEmoji(report.Kind, report.IsDay), FontSize = 52, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Segoe UI Emoji"),
+            Text = WeatherEmoji(report.Kind, report.IsDay), FontSize = 34, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Segoe UI Emoji"),
             VerticalAlignment = VerticalAlignment.Center
         });
-        var place = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        place.Children.Add(new TextBlock
+        top.Children.Add(new TextBlock
         {
-            Text = report.Place, FontSize = 25, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis,
+            Text = Degrees(report.Temperature) + "°", FontSize = 44, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center,
             Foreground = ThemeManager.Brush("TextBrush")
         });
-        place.Children.Add(new TextBlock
+        panel.Children.Add(top);
+        panel.Children.Add(new TextBlock
         {
-            Text = Strings.Get("Weather_" + report.Kind), FontSize = 21, FontWeight = FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis,
-            Foreground = ThemeManager.Brush("TextSecondaryBrush")
-        });
-        place.Children.Add(new TextBlock
-        {
-            Text = Strings.Format("WeatherRange", Degrees(report.Low), Degrees(report.High)), FontSize = 19, FontWeight = FontWeights.Medium,
-            Foreground = ThemeManager.Brush("TextSecondaryBrush")
-        });
-        Grid.SetColumn(place, 1);
-        grid.Children.Add(place);
-        var now = new TextBlock
-        {
-            Text = Degrees(report.Temperature) + "°", FontSize = 58, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center,
+            Text = report.Place, FontSize = 19, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis,
             Foreground = ThemeManager.Brush("TextBrush")
-        };
-        Grid.SetColumn(now, 2);
-        grid.Children.Add(now);
-        return grid;
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = Strings.Format("WeatherRange", Degrees(report.Low), Degrees(report.High)), FontSize = 16, FontWeight = FontWeights.Medium,
+            TextTrimming = TextTrimming.CharacterEllipsis, Foreground = ThemeManager.Brush("TextSecondaryBrush")
+        });
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(panel,
+            $"{report.Place}, {Strings.Get("Weather_" + report.Kind)}, {Degrees(report.Temperature)}°");
+        return panel;
     }
 
+    // ───────── Batteries ─────────
+
+    private DispatcherQueueTimer? _batteryTimer;
+
+    /// <summary>Reads the devices' charge now and then every minute while the widget is shown.</summary>
+    private void StartBatteries()
+    {
+        if (_batteryTimer is null)
+        {
+            _batteryTimer = DispatcherQueue.CreateTimer();
+            _batteryTimer.Interval = TimeSpan.FromMinutes(1);
+            _batteryTimer.Tick += (_, _) => _ = RefreshBatteriesAsync();
+        }
+        if (BatteryWidget.Content is null) BatteryWidget.Content = WidgetMessage("WidgetBatteries", Strings.Get("BatteriesLooking"));
+        _ = RefreshBatteriesAsync();
+        _batteryTimer.Start();
+    }
+
+    private async Task RefreshBatteriesAsync()
+    {
+        if (!_prefs.ShowWidgets || !_prefs.ShowBatteries) { _batteryTimer?.Stop(); return; }
+        var devices = await DeviceBatteries.ReadAsync();
+        if (_exiting) return;
+        BatteryWidget.Content = devices.Count == 0
+            ? WidgetMessage("WidgetBatteries", Strings.Get("BatteriesNone"))
+            : BatteryView(devices);
+    }
+
+    /// <summary>Up to three devices, each with its name, a small bar and the percentage; red under 20%.</summary>
+    private static FrameworkElement BatteryView(IReadOnlyList<DeviceBattery> devices)
+    {
+        var panel = new StackPanel { Spacing = devices.Count > 2 ? 6 : 12, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var device in devices)
+        {
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(new FontIcon
+            {
+                Glyph = device.IsController ? "\uE7FC" : "\uE702", FontSize = 18, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = ThemeManager.Brush("TextSecondaryBrush")
+            });
+            var name = new TextBlock
+            {
+                Text = device.Name, FontSize = 16, FontWeight = FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center, Foreground = ThemeManager.Brush("TextBrush")
+            };
+            Grid.SetColumn(name, 1);
+            row.Children.Add(name);
+            var low = device.Percent < 20;
+            var gauge = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+            gauge.Children.Add(new Grid
+            {
+                Width = 34, Height = 12, CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center,
+                Background = ThemeManager.Brush("GlyphCircleBrush"),
+                Children =
+                {
+                    new Border
+                    {
+                        Width = Math.Max(4, 34 * device.Percent / 100.0), HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(6),
+                        Background = low ? new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0xFF, 0x45, 0x3A)) : ThemeManager.Brush("TextBrush")
+                    }
+                }
+            });
+            gauge.Children.Add(new TextBlock
+            {
+                Text = device.Percent + "%", FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = ThemeManager.Brush("TextSecondaryBrush")
+            });
+            Grid.SetColumn(gauge, 2);
+            row.Children.Add(gauge);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, $"{device.Name} {device.Percent}%");
+            panel.Children.Add(row);
+        }
+        return panel;
+    }
     private static string Degrees(double value) => Math.Round(value).ToString("0", CultureInfo.CurrentCulture);
 
     private static string WeatherEmoji(WeatherKind kind, bool day) => kind switch
@@ -373,7 +437,7 @@ public sealed partial class MainWindow
         {
             var cell = cells[index];
             var width = (int)Math.Ceiling((cell.ColumnSpan == 2 ? 460 : 230) * scale);
-            tiles.Add(GalleryTile(batch[index], cell, batch.Count == 1 ? 30 : 18, width, Opened));
+            tiles.Add(GalleryTile(batch[index], cell, batch.Count == 1 ? 22 : 14, width, Opened));
         }
         // The old set fades out first, so the widget never shows half of each.
         Motion.Fade(GalleryGrid, 0, 250, _prefs.ReduceMotion);
@@ -458,7 +522,8 @@ public sealed partial class MainWindow
         Motion.Fade(GalleryViewer, 1, 200, _prefs.ReduceMotion);
         ShowViewerPicture();
         AutomationProperties.SetName(GalleryViewerClose, Strings.Get("Close"));
-        (_gallery.Count > 1 ? GalleryViewerNext : GalleryViewerClose).Focus(FocusState.Keyboard);
+        // A video starts on its play button; a picture on "next" (or close when it is the only one).
+        (Gallery.IsVideo(path) ? GalleryVideoPlay : _gallery.Count > 1 ? GalleryViewerNext : GalleryViewerClose).Focus(FocusState.Keyboard);
     }
 
     private void StepGalleryViewer(int step)
@@ -481,10 +546,13 @@ public sealed partial class MainWindow
             GalleryViewerImage.Visibility = Visibility.Collapsed;
             GalleryViewerVideo.Visibility = Visibility.Visible;
             GalleryViewerVideo.Source = Windows.Media.Core.MediaSource.CreateFromUri(new Uri(path));
+            GalleryVideoBar.Visibility = Visibility.Visible;
+            StartVideoClock();
         }
         else
         {
             GalleryViewerVideo.Visibility = Visibility.Collapsed;
+            GalleryVideoBar.Visibility = Visibility.Collapsed;
             GalleryViewerImage.Visibility = Visibility.Visible;
             var width = (int)Math.Ceiling(1540 * Math.Max(1, Root.XamlRoot?.RasterizationScale ?? 1));
             try { GalleryViewerImage.Source = new BitmapImage { DecodePixelWidth = width, UriSource = new Uri(path) }; }
@@ -500,6 +568,7 @@ public sealed partial class MainWindow
 
     private void StopViewerVideo()
     {
+        _videoClock?.Stop();
         if (GalleryViewerVideo.Source is null) return;
         GalleryViewerVideo.MediaPlayer?.Pause();
         (GalleryViewerVideo.Source as IDisposable)?.Dispose();
@@ -526,6 +595,77 @@ public sealed partial class MainWindow
         if (ReferenceEquals(args.OriginalSource, GalleryViewer)) CloseGalleryViewer();
     }
 
+    // ───────── Video controls ─────────
+
+    private DispatcherQueueTimer? _videoClock;
+
+    private Windows.Media.Playback.MediaPlaybackSession? VideoSession => GalleryViewerVideo.MediaPlayer?.PlaybackSession;
+
+    /// <summary>The time, the bar and the play and sound signs follow the video four times a second.</summary>
+    private void StartVideoClock()
+    {
+        if (_videoClock is null)
+        {
+            _videoClock = DispatcherQueue.CreateTimer();
+            _videoClock.Interval = TimeSpan.FromMilliseconds(250);
+            _videoClock.Tick += (_, _) => UpdateVideoBar();
+        }
+        AutomationProperties.SetName(GalleryVideoBack, Strings.Get("VideoBack"));
+        AutomationProperties.SetName(GalleryVideoAhead, Strings.Get("VideoAhead"));
+        AutomationProperties.SetName(GalleryVideoSound, Strings.Get("VideoSound"));
+        UpdateVideoBar();
+        _videoClock.Start();
+    }
+
+    private void UpdateVideoBar()
+    {
+        if (VideoSession is not { } session) return;
+        var length = session.NaturalDuration;
+        var position = session.Position;
+        GalleryVideoProgress.Value = length.TotalSeconds > 0 ? Math.Clamp(position.TotalSeconds / length.TotalSeconds, 0, 1) : 0;
+        GalleryVideoTime.Text = Clock(position);
+        GalleryVideoLength.Text = Clock(length);
+        var playing = session.PlaybackState == Windows.Media.Playback.MediaPlaybackState.Playing;
+        GalleryVideoPlayGlyph.Glyph = playing ? "\uE769" : "\uE768";
+        AutomationProperties.SetName(GalleryVideoPlay, Strings.Get(playing ? "VideoPause" : "VideoPlay"));
+        GalleryVideoSoundGlyph.Glyph = GalleryViewerVideo.MediaPlayer?.IsMuted == true ? "\uE74F" : "\uE767";
+    }
+
+    private static string Clock(TimeSpan time) => time.TotalHours >= 1 ? time.ToString(@"h\:mm\:ss") : time.ToString(@"m\:ss");
+
+    private void SeekVideo(double seconds)
+    {
+        if (VideoSession is not { } session) return;
+        var target = session.Position + TimeSpan.FromSeconds(seconds);
+        session.Position = target < TimeSpan.Zero ? TimeSpan.Zero : target > session.NaturalDuration ? session.NaturalDuration : target;
+        UpdateVideoBar();
+    }
+
+    private void OnGalleryVideoBack(object sender, RoutedEventArgs args) => SeekVideo(-10);
+
+    private void OnGalleryVideoAhead(object sender, RoutedEventArgs args) => SeekVideo(10);
+
+    private void OnGalleryVideoPlay(object sender, RoutedEventArgs args)
+    {
+        if (GalleryViewerVideo.MediaPlayer is not { } player) return;
+        if (player.PlaybackSession.PlaybackState == Windows.Media.Playback.MediaPlaybackState.Playing) player.Pause();
+        else
+        {
+            // At the end, play starts it over.
+            if (player.PlaybackSession.Position >= player.PlaybackSession.NaturalDuration - TimeSpan.FromMilliseconds(300))
+                player.PlaybackSession.Position = TimeSpan.Zero;
+            player.Play();
+        }
+        UpdateVideoBar();
+    }
+
+    private void OnGalleryVideoSound(object sender, RoutedEventArgs args)
+    {
+        if (GalleryViewerVideo.MediaPlayer is not { } player) return;
+        player.IsMuted = !player.IsMuted;
+        UpdateVideoBar();
+    }
+
     private void OnGalleryPrevious(object sender, RoutedEventArgs args) => StepGalleryViewer(-1);
 
     private void OnGalleryNext(object sender, RoutedEventArgs args) => StepGalleryViewer(1);
@@ -538,7 +678,11 @@ public sealed partial class MainWindow
     {
         if (ViewerOpen)
         {
-            if (direction is FocusNavigationDirection.Left or FocusNavigationDirection.Right)
+            // Among the video controls the pad moves the focus; elsewhere left and right change picture (LB/RB always do).
+            var sideways = direction is FocusNavigationDirection.Left or FocusNavigationDirection.Right;
+            if (sideways && !IsInside(focused, GalleryVideoBar))
+                StepGalleryViewer(direction == FocusNavigationDirection.Left ? -1 : 1);
+            else if (!FocusManager.TryMoveFocus(direction, new FindNextElementOptions { SearchRoot = GalleryViewer }) && sideways)
                 StepGalleryViewer(direction == FocusNavigationDirection.Left ? -1 : 1);
             return true;
         }
