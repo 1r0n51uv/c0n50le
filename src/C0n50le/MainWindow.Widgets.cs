@@ -512,6 +512,7 @@ public sealed partial class MainWindow
         Sounds.Play(UiSound.Back);
         StopViewerVideo();
         GalleryViewer.Visibility = Visibility.Collapsed;
+        AnimateHomeArrival();
         GalleryViewerImage.Source = null;
         UpdateMusic(IsForeground);
         GalleryOpen.Focus(FocusState.Keyboard);

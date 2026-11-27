@@ -326,7 +326,7 @@
 
         <!-- ───────── Intro ───────── -->
         <Grid x:Name="IntroLayer" Visibility="Collapsed" Background="{StaticResource BackdropBrush}">
-            <Viewbox Stretch="Uniform">
+            <Viewbox x:Name="IntroClassic" Stretch="Uniform">
                 <Grid Width="1920" Height="1080">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="20">
                         <TextBlock x:Name="IntroWord" Text="c0n50le" FontSize="150" FontWeight="Bold" CharacterSpacing="-20"
@@ -336,6 +336,8 @@
                     </StackPanel>
                 </Grid>
             </Viewbox>
+            <MediaPlayerElement x:Name="IntroFilm" Visibility="Collapsed" Stretch="UniformToFill"
+                                AreTransportControlsEnabled="False" IsHitTestVisible="False"/>
         </Grid>
     </Grid>
 </Window>

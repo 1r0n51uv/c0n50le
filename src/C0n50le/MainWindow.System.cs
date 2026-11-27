@@ -56,6 +56,7 @@ public sealed partial class MainWindow
         Sounds.Play(UiSound.Back);
         SystemPage.Visibility = Visibility.Collapsed;
         HomePage.Visibility = Visibility.Visible;
+        AnimateHomeArrival();
         TopBar.Visibility = Visibility.Visible;
         HomeHints.Visibility = Home.IsControllerMode ? Visibility.Visible : Visibility.Collapsed;
         Motion.Fade(PageDim, 0, 220, _prefs.ReduceMotion);
@@ -419,6 +420,9 @@ public sealed partial class MainWindow
         Toggle("InterfaceSounds", "InterfaceSoundsBody", _prefs.Sounds, on => { _prefs.Sounds = on; Sounds.Enabled = on; });
         Toggle("HomeMusic", "HomeMusicBody", _prefs.Music, on => { _prefs.Music = on; UpdateMusic(IsForeground); });
         Toggle("IntroSetting", "IntroSettingBody", _prefs.Intro, on => _prefs.Intro = on);
+        var introIndex = Math.Max(0, Array.IndexOf(IntroStyles, _prefs.IntroStyle));
+        var introLabels = IntroStyles.Select(style => Strings.Get("Intro_" + style)).ToArray();
+        Choice("IntroStyle", "", introLabels[introIndex], introLabels, introIndex, index => _prefs.IntroStyle = IntroStyles[index]);
         ActionRow("TourAgain", "TourAgainBody", "", () =>
         {
             CloseSystem();

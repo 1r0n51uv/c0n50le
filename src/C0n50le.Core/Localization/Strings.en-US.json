@@ -1,4 +1,10 @@
 {
+  "IntroStyle": "Opening style",
+  "Intro_classic": "Classic",
+  "Intro_terminal": "Terminal",
+  "Intro_orbit": "Orbit",
+  "Intro_dawn": "Dawn",
+  "Intro_shuffle": "Random video",
   "System": "System",
   "Play": "Play",
   "Resume": "Resume",

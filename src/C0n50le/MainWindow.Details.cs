@@ -47,6 +47,7 @@ public sealed partial class MainWindow
         Sounds.Play(UiSound.Back);
         DetailsPage.Visibility = Visibility.Collapsed;
         HomePage.Visibility = Visibility.Visible;
+        AnimateHomeArrival();
         TopBar.Visibility = Visibility.Visible;
         HomeHints.Visibility = Home.IsControllerMode ? Visibility.Visible : Visibility.Collapsed;
         Motion.Fade(PageDim, 0, 220, _prefs.ReduceMotion);

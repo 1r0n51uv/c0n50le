@@ -27,6 +27,7 @@ public sealed partial class MainWindow
     {
         if (!Intro.ShouldShow(_prefs.Intro, AppWindow.IsVisible, _prefs.ReduceMotion || !Motion.Enabled(false)))
         {
+            AnimateHomeArrival();
             UpdateMusic(true);
             OfferTour();
             return;
@@ -34,18 +35,92 @@ public sealed partial class MainWindow
         var watch = Stopwatch.StartNew();
         IntroLayer.Visibility = Visibility.Visible;
         Sounds.Play(UiSound.Boot);
-        AnimateIntro();
-        while (!_loadedOnce && watch.Elapsed < Intro.Longest) await Task.Delay(100);
-        var remaining = Intro.StillToShow(watch.Elapsed);
-        if (remaining > TimeSpan.Zero) await Task.Delay(remaining);
-        Motion.Fade(IntroLayer, 0, 450, false);
-        await Task.Delay(460);
+        var film = _prefs.IntroStyle;
+        if (film == "shuffle") film = IntroStyles[Random.Shared.Next(1, 4)];
+        if (film is not ("terminal" or "orbit" or "dawn") || !await PlayIntroFilmAsync(film))
+        {
+            watch.Restart();
+            AnimateIntro();
+            while (!_loadedOnce && watch.Elapsed < Intro.Longest) await Task.Delay(100);
+            var remaining = Intro.StillToShow(watch.Elapsed);
+            if (remaining > TimeSpan.Zero) await Task.Delay(remaining);
+            Motion.Fade(IntroLayer, 0, 450, false);
+            await Task.Delay(460);
+        }
         IntroLayer.Visibility = Visibility.Collapsed;
+        AnimateHomeArrival();
         ElementCompositionPreview.GetElementVisual(IntroLayer).Opacity = 1;
         UpdateMusic(IsForeground);
         FocusSelection();
         OfferTour();
         TryPromptPendingUpdate();
+    }
+
+    private static readonly string[] IntroStyles = ["classic", "terminal", "orbit", "dawn", "shuffle"];
+
+    private async Task<bool> PlayIntroFilmAsync(string name)
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "Assets", "Intros", name + ".mp4");
+        if (!File.Exists(file)) return false;
+        var finished = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            using var player = new Windows.Media.Playback.MediaPlayer();
+            using var source = Windows.Media.Core.MediaSource.CreateFromUri(new Uri(file));
+            player.MediaEnded += (_, _) => finished.TrySetResult(true);
+            player.MediaFailed += (_, _) => finished.TrySetResult(false);
+            IntroClassic.Visibility = Visibility.Collapsed;
+            IntroFilm.Visibility = Visibility.Visible;
+            IntroFilm.SetMediaPlayer(player);
+            player.Source = source;
+            player.Play();
+            if (await Task.WhenAny(finished.Task, Task.Delay(Intro.Longest)) != finished.Task || !await finished.Task)
+                return false;
+            Motion.Fade(IntroLayer, 0, 350, false);
+            await Task.Delay(360);
+            return true;
+        }
+        catch (Exception ex) { AppLog.Write($"Intro: {ex.Message}"); return false; }
+        finally
+        {
+            IntroFilm.SetMediaPlayer(null);
+            IntroFilm.Visibility = Visibility.Collapsed;
+            IntroClassic.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void AnimateHomeArrival()
+    {
+        if (PageOpen || IntroVisible || !Motion.Enabled(_prefs.ReduceMotion)) return;
+        void Enter(UIElement element, float distance, int delay)
+        {
+            ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+            var visual = ElementCompositionPreview.GetElementVisual(element);
+            var compositor = visual.Compositor;
+            var duration = TimeSpan.FromMilliseconds(520 + delay);
+            var start = (float)delay / (520 + delay);
+            var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(.18f,.8f), new Vector2(.25f,1));
+            var offset = compositor.CreateVector3KeyFrameAnimation();
+            var from = new Vector3(0, distance, 0);
+            offset.InsertKeyFrame(0, from);
+            if (delay > 0) offset.InsertKeyFrame(start, from);
+            offset.InsertKeyFrame(1, Vector3.Zero, ease);
+            offset.Duration = duration;
+            visual.StartAnimation("Translation", offset);
+            var opacity = compositor.CreateScalarKeyFrameAnimation();
+            opacity.InsertKeyFrame(0, 0);
+            if (delay > 0) opacity.InsertKeyFrame(start, 0);
+            opacity.InsertKeyFrame(1, 1, ease);
+            opacity.Duration = duration;
+            visual.StartAnimation("Opacity", opacity);
+        }
+        Enter(TopBar, -24, 0);
+        Enter(Hero, 20, 45);
+        Enter(WeatherWidget, 22, 75);
+        Enter(NewsWidget, 22, 105);
+        Enter(GalleryWidget, 22, 135);
+        Enter(Dock, 36, 165);
+        Enter(HomeHints, 12, 195);
     }
 
     private void AnimateIntro()

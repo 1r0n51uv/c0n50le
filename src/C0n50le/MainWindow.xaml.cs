@@ -130,6 +130,7 @@ public sealed partial class MainWindow : Window
         DispatcherQueue.TryEnqueue(() =>
         {
             if (_session is not null) RefreshHero();
+            if (!firstShow) AnimateHomeArrival();
             if (!IsOverlayOpen && !PageOpen && !IntroVisible) FocusSelection();
         });
     }

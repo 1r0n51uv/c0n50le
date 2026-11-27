@@ -1,4 +1,10 @@
 {
+  "IntroStyle": "Stile di apertura",
+  "Intro_classic": "Classica",
+  "Intro_terminal": "Terminale",
+  "Intro_orbit": "Orbita",
+  "Intro_dawn": "Alba",
+  "Intro_shuffle": "Video casuale",
   "System": "Sistema",
   "Play": "Gioca",
   "Resume": "Riprendi",

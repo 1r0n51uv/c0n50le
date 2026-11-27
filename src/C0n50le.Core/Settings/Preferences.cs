@@ -48,6 +48,7 @@ public sealed class Preferences
     public bool Sounds { get; set; } = true;
     public bool Music { get; set; } = true;
     public bool Intro { get; set; } = true;
+    public string IntroStyle { get; set; } = "classic";
     public bool TourDone { get; set; }
 
     // Home widgets: weather, news and gallery, on the right of the top shelf.
