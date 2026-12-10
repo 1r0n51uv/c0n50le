@@ -62,7 +62,7 @@ public sealed partial class MainWindow
                         Strings.Get("Remove"), Strings.Get("Cancel")) != 0) return;
                 _prefs.Manual.RemoveAll(entry => entry.Id == game.Id);
                 _prefs.Art.Remove(game.Id);
-                _prefs.Played.Remove(game.Id);
+                _prefs.ForgetPlayed(game);
                 Save();
                 await LoadLibraryAsync();
             }));
@@ -267,23 +267,42 @@ public sealed partial class MainWindow
         });
     }
 
-    private async Task EditGameAsync(Game game)
+    /// <summary>Edits a game; returns the game it is afterwards (a starter card given an exe becomes a new one).</summary>
+    private async Task<Game> EditGameAsync(Game game)
     {
         var fields = new StackPanel { Spacing = 14 };
-        var name = Field(fields, Strings.Get("FieldName"), game.Title);
+        var editable = game.IsManual || game.IsPreset;
+        var name = Field(fields, Strings.Get("FieldName"),
+            game.IsPreset ? LibraryOrder.DisplayTitle(game, _prefs.Art.GetValueOrDefault(game.Id)) : game.Title);
         var path = Field(fields, Strings.Get("FieldExecutable"), game.Path);
         var arguments = Field(fields, Strings.Get("FieldArguments"), game.Arguments);
-        name.IsEnabled = path.IsEnabled = arguments.IsEnabled = game.IsManual;
+        name.IsEnabled = path.IsEnabled = arguments.IsEnabled = editable;
         var watch = Field(fields, Strings.Get("FieldWatch"), _prefs.Watched.GetValueOrDefault(game.Id, game.WatchProcess));
-        var body = game.IsManual ? "" : Strings.Format("FoundGameNote", SourceLabel(game.Source));
-        if (await AlertAsync(Strings.Get("EditGame"), body, fields, Strings.Get("Save"), Strings.Get("Cancel")) != 0) return;
+        var body = game.IsManual ? "" : game.IsPreset ? Strings.Get("PresetEditNote") : Strings.Format("FoundGameNote", SourceLabel(game.Source));
+        if (await AlertAsync(Strings.Get("EditGame"), body, fields, Strings.Get("Save"), Strings.Get("Cancel")) != 0) return game;
+        if (game.IsPreset && path.Text.Trim().Trim('"') is { Length: > 0 } chosen)
+        {
+            // With an exe it is no longer a starter card: it becomes a game of the library, pictures and all.
+            if (!File.Exists(chosen) || !chosen.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                ShowToast(Strings.Get("PickExistingExe"));
+                return game;
+            }
+            var adopted = _prefs.AdoptPreset(game, chosen, name.Text.Trim(), arguments.Text.Trim());
+            if (watch.Text.Trim().Length > 0) _prefs.Watched[adopted.Id] = watch.Text.Trim();
+            Save();
+            AppLog.Write($"Card di esempio diventata gioco: {game.Id} -> {chosen}");
+            ShowToast(Strings.Format("PresetAdopted", LibraryOrder.DisplayTitle(adopted, _prefs.Art.GetValueOrDefault(adopted.Id))));
+            await LoadLibraryAsync(select: adopted.Id);
+            return adopted;
+        }
         if (game.IsManual)
         {
             var executable = path.Text.Trim().Trim('"');
             if (!File.Exists(executable) || !executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
             {
                 ShowToast(Strings.Get("PickExistingExe"));
-                return;
+                return game;
             }
             game.Name = name.Text.Trim();
             game.Path = executable;
@@ -293,6 +312,7 @@ public sealed partial class MainWindow
         else _prefs.Watched.Remove(game.Id);
         Save();
         await LoadLibraryAsync(select: game.Id);
+        return game;
     }
 
     /// <summary>Search the catalog by another title, preview logo and background, and apply on confirm.</summary>

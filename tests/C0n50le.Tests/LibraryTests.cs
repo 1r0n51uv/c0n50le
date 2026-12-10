@@ -156,3 +156,32 @@ public sealed class LibraryTests : IDisposable
         Assert.Empty(LibraryOrder.Build(new Preferences { ShowPresets = false }, []));
     }
 }
+
+public sealed class PlayedAndPresetTests
+{
+    [Fact]
+    public void A_game_found_under_another_id_keeps_its_last_play_through_its_exe()
+    {
+        var preferences = new C0n50le.Core.Settings.Preferences { ShowPresets = false };
+        var before = new Game { Id = "auto-old", Name = "Bananza", Path = @"F:\Games\DKB\dkb.exe", Source = GameSource.Folder };
+        preferences.MarkPlayed(before, DateTimeOffset.Now);
+        var now = new Game { Id = "auto-new", Name = "Bananza", Path = @"f:\games\dkb\DKB.EXE", Source = GameSource.Folder };
+        var other = new Game { Id = "auto-a", Name = "Aaa", Path = @"F:\Games\A\a.exe", Source = GameSource.Folder };
+        var order = C0n50le.Core.Library.LibraryOrder.Build(preferences, [other, now]);
+        Assert.Equal("auto-new", order[0].Id);
+    }
+
+    [Fact]
+    public void A_starter_card_given_an_exe_becomes_a_game_and_leaves_the_home()
+    {
+        var preferences = new C0n50le.Core.Settings.Preferences();
+        var preset = PresetGames.All[0];
+        preferences.ArtFor(preset).CatalogTitle = "Some Catalog Title";
+        var game = preferences.AdoptPreset(preset, @"C:\Games\x.exe", "My name", "");
+        var order = C0n50le.Core.Library.LibraryOrder.Build(preferences, []);
+        Assert.Contains(order, entry => entry.Id == game.Id && entry.IsManual);
+        Assert.DoesNotContain(order, entry => entry.Id == preset.Id);
+        Assert.Equal("Some Catalog Title", preferences.Art[game.Id].CatalogTitle);
+        Assert.NotSame(preferences.Art[preset.Id], preferences.Art[game.Id]);
+    }
+}

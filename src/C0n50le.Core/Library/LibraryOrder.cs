@@ -16,14 +16,16 @@ public static class LibraryOrder
         var real = preferences.Manual.Concat(detected.Where(game => !manualPaths.Contains(game.Path))).ToList();
         // A starter card gives way to the same game once it is really on the PC.
         var titles = real.Select(game => Catalog.LaunchBoxParser.Normalize(DisplayTitle(game, preferences.Art.GetValueOrDefault(game.Id)))).ToHashSet();
+        // And to the game it was turned into, once an exe was set on it.
+        var adopted = real.Select(game => game.FromPreset).Where(id => id.Length > 0).ToHashSet(StringComparer.Ordinal);
         var presets = preferences.ShowPresets
-            ? PresetGames.All.Where(preset => !titles.Contains(Catalog.LaunchBoxParser.Normalize(DisplayTitle(preset, preferences.Art.GetValueOrDefault(preset.Id)))))
+            ? PresetGames.All.Where(preset => !adopted.Contains(preset.Id) && !titles.Contains(Catalog.LaunchBoxParser.Normalize(DisplayTitle(preset, preferences.Art.GetValueOrDefault(preset.Id)))))
             : [];
         return real
             .Concat(presets)
             .DistinctBy(game => game.Id)
             .Where(game => !hidden.Contains(game.Id))
-            .OrderByDescending(game => preferences.Played.TryGetValue(game.Id, out var when) ? when : DateTimeOffset.MinValue)
+            .OrderByDescending(preferences.LastPlayedAt)
             .ThenBy(game => DisplayTitle(game, preferences.Art.GetValueOrDefault(game.Id)), StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }

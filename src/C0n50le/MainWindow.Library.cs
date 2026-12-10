@@ -657,6 +657,7 @@ public sealed partial class MainWindow
             _games = LibraryOrder.Build(_prefs, _detected);
             _selected = Math.Max(0, _games.FindIndex(entry => entry.Id == game.Id));
             RenderCards();
+            DockScroll.ChangeView(0, null, null, true);
             _sessionTimer?.Start();
             RefreshHero(fetch: false);
             HomeMusic.Set(false, DispatcherQueue);
@@ -684,6 +685,7 @@ public sealed partial class MainWindow
         _games = LibraryOrder.Build(_prefs, _detected);
         _selected = _games.FindIndex(entry => entry.Id == game.Id);
         RenderCards();
+        DockScroll.ChangeView(0, null, null, true);
         RefreshHero(fetch: false);
         if (timedOut) ShowToast(Strings.Get("WindowNotFound"));
         ShowHome();

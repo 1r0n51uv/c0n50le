@@ -35,7 +35,7 @@ public sealed partial class MainWindow
         Sounds.Play(UiSound.Open);
         DetailsPage.Visibility = Visibility.Visible;
         HomePage.Visibility = Visibility.Collapsed;
-        TopBar.Visibility = HomeHints.Visibility = Visibility.Collapsed;
+        TopBar.Visibility = ShortcutBar.Visibility = HomeHints.Visibility = Visibility.Collapsed;
         PageDim.Opacity = 1;
         Motion.Fade(PageDim, 1, 220, _prefs.ReduceMotion);
         RenderDetails(0);
@@ -49,6 +49,7 @@ public sealed partial class MainWindow
         HomePage.Visibility = Visibility.Visible;
         AnimateHomeArrival();
         TopBar.Visibility = Visibility.Visible;
+        UpdateShortcutBar();
         HomeHints.Visibility = Home.IsControllerMode ? Visibility.Visible : Visibility.Collapsed;
         Motion.Fade(PageDim, 0, 220, _prefs.ReduceMotion);
         var id = _detailsGame?.Id;
@@ -141,7 +142,8 @@ public sealed partial class MainWindow
             });
         DetailRow("EditGame", "EditGameBody", "", true, async () =>
         {
-            await EditGameAsync(game);
+            // A starter card given an exe is a new game now: the page follows it.
+            _detailsGame = await EditGameAsync(game);
             RenderDetails(5);
         });
         if (focusRow is { } row && row >= 0 && row < DetailsRows.Children.Count && DetailsRows.Children[row] is Button button)

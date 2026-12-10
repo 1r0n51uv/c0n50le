@@ -55,8 +55,16 @@ public sealed partial class MainWindow
         Root.PointerWheelChanged += (_, _) => _input.MouseWheel();
         Root.PreviewKeyDown += (_, args) =>
         {
+            _keyFromPad = false;
             if (args.Key is >= VirtualKey.GamepadA and <= VirtualKey.GamepadRightThumbstickLeft)
+            {
                 args.Handled = true;
+                return;
+            }
+            if (!IsPadKey(args.Key)) return;
+            _keyFromPad = true;
+            // The pad is read directly and is working: this key is a remapper's second copy of the same press.
+            if (_lastPad.Live) args.Handled = true;
         };
         Root.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(OnKeyDown), true);
         Home.Mode = _input.Mode;
@@ -83,6 +91,8 @@ public sealed partial class MainWindow
         {
             _lastPad = pad;
             UpdateInputLabel();
+            // A controller came or went: the batteries widget follows at once instead of at its next minute.
+            if (_prefs.ShowWidgets && _prefs.ShowBatteries) _ = RefreshBatteriesAsync();
         }
         _lastPad = pad;
         UpdateControllerTest(pad);
@@ -107,7 +117,11 @@ public sealed partial class MainWindow
         if (_input.Mode == InputMode.Controller) HideCursor();
         if (pad.Active)
         {
-            Home.Family = pad.Family;
+            if (Home.Family != pad.Family)
+            {
+                Home.Family = pad.Family;
+                UpdateShortcutBar();
+            }
             _input.ControllerUsed();
         }
         if (IntroVisible) return;
@@ -279,7 +293,8 @@ public sealed partial class MainWindow
             args.Handled = true;
             return;
         }
-        _input.KeyPressed();
+        if (_keyFromPad) _input.ControllerUsed();
+        else _input.KeyPressed();
         if (args.Handled) return;
         switch (args.Key)
         {
@@ -305,6 +320,24 @@ public sealed partial class MainWindow
                 args.Handled = true;
                 break;
         }
+    }
+
+    private bool _keyFromPad;
+
+    /// <summary>
+    /// A navigation key that a controller remapper typed for the pad: Steam's desktop layout above all, which turns the
+    /// D-pad into arrows, ✕/A into Enter and ○/B into Esc while c0n50le reads the same pad. It is the controller in
+    /// use, not the keyboard. Only keys injected by software count, only with a controller connected, and never while
+    /// typing in a text box.
+    /// </summary>
+    private bool IsPadKey(VirtualKey key)
+    {
+        if (!_lastPad.Connected) return false;
+        if (key is not (VirtualKey.Up or VirtualKey.Down or VirtualKey.Left or VirtualKey.Right
+            or VirtualKey.Enter or VirtualKey.Escape or VirtualKey.Space)) return false;
+        if (Root.XamlRoot is not null && FocusManager.GetFocusedElement(Root.XamlRoot) is TextBox or PasswordBox or AutoSuggestBox)
+            return false;
+        return NativeInput.IsInjected();
     }
 
     private static bool IsShiftDown() =>
@@ -353,6 +386,43 @@ public sealed partial class MainWindow
             : Strings.Get("MouseKeyboard");
         Home.DisplayLabel = Displays.ActiveLabel(_handle, Strings.Language);
         UpdateTopBar();
+        UpdateShortcutBar();
+    }
+
+    /// <summary>
+    /// The pill at the top left: each shortcut that is on, with its icon and its keys. With the mouse the way back to
+    /// the home is the keyboard's; with a controller, the pad's buttons in its own family's names.
+    /// </summary>
+    private void UpdateShortcutBar()
+    {
+        if (ShortcutItems is null) return;
+        ShortcutItems.Children.Clear();
+        var family = Home.Family;
+        var controller = _input.Mode == InputMode.Controller;
+        void Item(string glyph, string keys, string nameKey)
+        {
+            if (keys.Length == 0) return;
+            var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
+            item.Children.Add(new FontIcon
+            {
+                Glyph = glyph, FontSize = 22, VerticalAlignment = VerticalAlignment.Center, Foreground = ThemeManager.Brush("TextSecondaryBrush")
+            });
+            item.Children.Add(new TextBlock
+            {
+                Text = keys, FontSize = 21, FontWeight = Microsoft.UI.Text.FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center,
+                TextWrapping = TextWrapping.NoWrap, Foreground = ThemeManager.Brush("TextBrush")
+            });
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, $"{Strings.Get(nameKey)}: {keys}");
+            ShortcutItems.Children.Add(item);
+        }
+        var keyboard = _prefs.KeyboardShortcut.Length > 0 ? $"Ctrl+Alt+{_prefs.KeyboardShortcut}" : "";
+        var pad = _prefs.ControllerShortcut != 0 ? ButtonGlyphs.Combination(_prefs.ControllerShortcut, family) : "";
+        Item("", controller ? (pad.Length > 0 ? pad : keyboard) : (keyboard.Length > 0 ? keyboard : pad),
+            controller && pad.Length > 0 ? "ControllerShortcut" : "KeyboardShortcut");
+        if (_prefs.ScreenshotShortcut != 0) Item("", ButtonGlyphs.Combination(_prefs.ScreenshotShortcut, family), "ScreenshotShortcut");
+        if (_prefs.RecordingShortcut != 0) Item("", ButtonGlyphs.Combination(_prefs.RecordingShortcut, family), "RecordingShortcut");
+        ShortcutBar.Visibility = ShortcutItems.Children.Count > 0 && TopBar.Visibility == Visibility.Visible
+            ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateTopBarPointer(Windows.Foundation.Point point)

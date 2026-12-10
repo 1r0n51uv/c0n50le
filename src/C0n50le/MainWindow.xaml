@@ -120,6 +120,13 @@
                     </ContentControl>
                 </Grid>
 
+                <!-- Top left: the same glass pill with the shortcuts that are on (back to the home, screenshot, recording),
+                     written for the device in use. Filled in by UpdateShortcutBar. -->
+                <ContentControl x:Name="ShortcutBar" Style="{StaticResource GlassPanel}" CornerRadius="36" Height="72"
+                                Padding="8,0,8,0" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="90,48,0,0">
+                    <StackPanel x:Name="ShortcutItems" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,14,0" Spacing="26"/>
+                </ContentControl>
+
                 <!-- Top right: one glass app bar. Closed it shows only icons and the time; with the pointer over it, or the
                      controller focus inside it, it opens smoothly: the input device's name on the left of the clock, the
                      screen in use on its right. -->

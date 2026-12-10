@@ -27,6 +27,8 @@ public sealed class Preferences
     public Dictionary<string, string> Watched { get; set; } = [];
     public Dictionary<string, Artwork> Art { get; set; } = [];
     public Dictionary<string, DateTimeOffset> Played { get; set; } = [];
+    /// <summary>The same last plays keyed by exe (upper case), so a game found again under another id keeps its place.</summary>
+    public Dictionary<string, DateTimeOffset> PlayedPaths { get; set; } = [];
     public string LastPlayed { get; set; } = "";
 
     // Screen
@@ -89,7 +91,47 @@ public sealed class Preferences
     {
         LastPlayed = game.Id;
         Played[game.Id] = when;
+        if (game.Path.Length > 0) PlayedPaths[PathKey(game.Path)] = when;
     }
+
+    /// <summary>
+    /// When the game was last started: by its id, or by its exe. A found game's id comes from the folder it was found
+    /// in, so the same exe found through another games folder gets another id; its exe still recognizes it.
+    /// </summary>
+    public DateTimeOffset LastPlayedAt(Game game)
+    {
+        var byId = Played.TryGetValue(game.Id, out var when) ? when : DateTimeOffset.MinValue;
+        var byPath = game.Path.Length > 0 && PlayedPaths.TryGetValue(PathKey(game.Path), out var at) ? at : DateTimeOffset.MinValue;
+        return byId > byPath ? byId : byPath;
+    }
+
+    /// <summary>
+    /// Turns a starter card into a game of the library once it has an exe: a game added by hand that keeps the card's
+    /// pictures, texts, last play and watched process, while the starter card itself leaves the home.
+    /// </summary>
+    public Game AdoptPreset(Game preset, string executable, string name, string arguments)
+    {
+        var game = new Game
+        {
+            Id = Guid.NewGuid().ToString("N"), Name = name, Path = executable, Arguments = arguments,
+            Source = GameSource.Manual, FromPreset = preset.Id
+        };
+        Manual.Add(game);
+        if (Art.TryGetValue(preset.Id, out var art))
+            Art[game.Id] = JsonSerializer.Deserialize<Artwork>(JsonSerializer.Serialize(art, Json), Json)!;
+        if (Played.TryGetValue(preset.Id, out var played)) Played[game.Id] = played;
+        if (Watched.TryGetValue(preset.Id, out var watched)) Watched[game.Id] = watched;
+        if (LastPlayed == preset.Id) LastPlayed = game.Id;
+        return game;
+    }
+
+    public void ForgetPlayed(Game game)
+    {
+        Played.Remove(game.Id);
+        if (game.Path.Length > 0) PlayedPaths.Remove(PathKey(game.Path));
+    }
+
+    private static string PathKey(string path) => path.Trim().ToUpperInvariant();
 
     /// <summary>Reads the file. A missing file gives the defaults; an unreadable one throws, so it is never overwritten.</summary>
     public static Preferences Load(string file)
@@ -117,6 +159,7 @@ public sealed class Preferences
         Watched ??= [];
         Art ??= [];
         Played ??= [];
+        PlayedPaths ??= [];
         foreach (var art in Art.Values.Where(art => art is not null))
         {
             art.Backgrounds ??= [];

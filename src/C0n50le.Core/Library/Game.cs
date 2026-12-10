@@ -50,6 +50,8 @@ public sealed class Game
     public string WatchProcess { get; set; } = "";
     public string Source { get; set; } = GameSource.Manual;
     public uint? SteamId { get; set; }
+    /// <summary>The starter card this game was made from, when an exe was set on one; that card then stays away.</summary>
+    public string FromPreset { get; set; } = "";
 
     [JsonIgnore]
     public string Title => string.IsNullOrWhiteSpace(Name) ? System.IO.Path.GetFileNameWithoutExtension(Path) : Name;

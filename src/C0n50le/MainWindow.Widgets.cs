@@ -246,16 +246,56 @@ public sealed partial class MainWindow
         if (!_prefs.ShowWidgets || !_prefs.ShowBatteries) { _batteryTimer?.Stop(); return; }
         var devices = await DeviceBatteries.ReadAsync();
         if (_exiting) return;
-        BatteryWidget.Content = devices.Count == 0
-            ? WidgetMessage("WidgetBatteries", Strings.Get("BatteriesNone"))
-            : BatteryView(devices);
+        BatteryWidget.Content = BatteryView(devices);
     }
 
-    /// <summary>Up to three devices, each with its name, a small bar and the percentage; red under 20%.</summary>
+    private static string DeviceGlyph(DeviceKind kind) => kind switch
+    {
+        DeviceKind.Controller => "",
+        DeviceKind.Mouse => "",
+        DeviceKind.Keyboard => "",
+        DeviceKind.Headset => "",
+        _ => ""
+    };
+
+    /// <summary>
+    /// Up to three devices, each with its name, a small bar and the percentage (red under 20%), or "connected" when it
+    /// tells no charge. With no controller connected, the first row says so, with the controller's icon.
+    /// </summary>
     private static FrameworkElement BatteryView(IReadOnlyList<DeviceBattery> devices)
     {
-        var panel = new StackPanel { Spacing = devices.Count > 2 ? 6 : 12, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var device in devices)
+        var rows = devices.Count;
+        if (!devices.Any(device => device.IsController)) rows++;
+        var panel = new StackPanel { Spacing = rows > 2 ? 6 : 12, VerticalAlignment = VerticalAlignment.Center };
+        if (!devices.Any(device => device.IsController))
+        {
+            // Alone, the controller's icon is large; above other devices it is one row like theirs.
+            var alone = devices.Count == 0;
+            var none = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
+            none.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            none.ColumnDefinitions.Add(new ColumnDefinition());
+            none.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            none.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            none.Children.Add(new FontIcon
+            {
+                Glyph = "", FontSize = alone ? 32 : 18, HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center, Foreground = ThemeManager.Brush("TextSecondaryBrush")
+            });
+            var noneText = new TextBlock
+            {
+                Text = Strings.Get("BatteriesNoController"), FontSize = alone ? 18 : 16, FontWeight = FontWeights.Medium, TextWrapping = TextWrapping.Wrap,
+                MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = ThemeManager.Brush("TextSecondaryBrush")
+            };
+            // Alone: the icon on top and the text under it across the whole width. Otherwise one row.
+            Grid.SetRow(noneText, alone ? 1 : 0);
+            Grid.SetColumn(noneText, alone ? 0 : 1);
+            Grid.SetColumnSpan(noneText, alone ? 2 : 1);
+            none.Children.Add(noneText);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(none, Strings.Get("BatteriesNoController"));
+            panel.Children.Add(none);
+        }
+        foreach (var device in devices.Take(devices.Any(device => device.IsController) ? 3 : 2))
         {
             var row = new Grid { ColumnSpacing = 8 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -263,7 +303,7 @@ public sealed partial class MainWindow
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.Children.Add(new FontIcon
             {
-                Glyph = device.IsController ? "\uE7FC" : "\uE702", FontSize = 18, VerticalAlignment = VerticalAlignment.Center,
+                Glyph = DeviceGlyph(device.Kind), FontSize = 18, VerticalAlignment = VerticalAlignment.Center,
                 Foreground = ThemeManager.Brush("TextSecondaryBrush")
             });
             var name = new TextBlock
@@ -273,7 +313,21 @@ public sealed partial class MainWindow
             };
             Grid.SetColumn(name, 1);
             row.Children.Add(name);
-            var low = device.Percent < 20;
+            if (device.Percent is not { } percent)
+            {
+                // Connected, but it tells nobody its charge (a DualSense over Bluetooth, for one).
+                var connected = new TextBlock
+                {
+                    Text = Strings.Get("BatteryConnected"), FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = ThemeManager.Brush("TextSecondaryBrush")
+                };
+                Grid.SetColumn(connected, 2);
+                row.Children.Add(connected);
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, $"{device.Name}, {Strings.Get("BatteryConnected")}");
+                panel.Children.Add(row);
+                continue;
+            }
+            var low = percent < 20;
             var gauge = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
             gauge.Children.Add(new Grid
             {
@@ -283,14 +337,14 @@ public sealed partial class MainWindow
                 {
                     new Border
                     {
-                        Width = Math.Max(4, 34 * device.Percent / 100.0), HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(6),
+                        Width = Math.Max(4, 34 * percent / 100.0), HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(6),
                         Background = low ? new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0xFF, 0x45, 0x3A)) : ThemeManager.Brush("TextBrush")
                     }
                 }
             });
             gauge.Children.Add(new TextBlock
             {
-                Text = device.Percent + "%", FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+                Text = percent + "%", FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
                 Foreground = ThemeManager.Brush("TextSecondaryBrush")
             });
             Grid.SetColumn(gauge, 2);

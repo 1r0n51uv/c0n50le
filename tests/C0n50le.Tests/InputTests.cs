@@ -108,3 +108,41 @@ public sealed class InputTests
         Assert.False(ShortcutChoices.IsKnownKeyboard("F1"));
     }
 }
+
+public sealed class RawPadGuardTests
+{
+    private static readonly DateTimeOffset Start = DateTimeOffset.Parse("2026-12-08T18:00:00Z");
+    private const int Up = ControllerButtons.Up, Confirm = ControllerButtons.Confirm;
+
+    [Fact]
+    public void A_pad_with_no_report_yet_holds_nothing()
+    {
+        // All axes at 0 is the stick pushed up-left: it must not read as Up held forever.
+        var guard = new RawPadGuard();
+        Assert.Equal(0, guard.Filter(0, Up, -1, 1, 0, Start));
+        Assert.False(guard.Live);
+    }
+
+    [Fact]
+    public void The_stick_counts_only_after_it_has_been_seen_at_rest()
+    {
+        var guard = new RawPadGuard();
+        Assert.Equal(Confirm, guard.Filter(Confirm, Up, -1, 1, 10, Start));
+        Assert.Equal(0, guard.Filter(0, 0, .02, -.01, 11, Start.AddMilliseconds(30)));
+        Assert.Equal(Up, guard.Filter(0, Up, 0, .9, 12, Start.AddMilliseconds(60)));
+    }
+
+    [Fact]
+    public void A_frozen_reading_is_released()
+    {
+        var guard = new RawPadGuard();
+        guard.Filter(0, 0, 0, 0, 10, Start);
+        Assert.Equal(Up, guard.Filter(Up, 0, 0, 0, 11, Start.AddMilliseconds(30)));
+        Assert.Equal(Up, guard.Filter(Up, 0, 0, 0, 11, Start.AddMilliseconds(1000)));
+        Assert.Equal(0, guard.Filter(Up, 0, 0, 0, 11, Start.AddMilliseconds(2000)));
+        Assert.False(guard.Live);
+        // A new report brings it back at once.
+        Assert.Equal(Confirm, guard.Filter(Confirm, 0, 0, 0, 12, Start.AddMilliseconds(2030)));
+        Assert.True(guard.Live);
+    }
+}

@@ -43,7 +43,7 @@ public sealed partial class MainWindow
         Sounds.Play(UiSound.Open);
         SystemPage.Visibility = Visibility.Visible;
         HomePage.Visibility = Visibility.Collapsed;
-        TopBar.Visibility = HomeHints.Visibility = Visibility.Collapsed;
+        TopBar.Visibility = ShortcutBar.Visibility = HomeHints.Visibility = Visibility.Collapsed;
         PageDim.Opacity = 1;
         Motion.Fade(PageDim, 1, 220, _prefs.ReduceMotion);
         RenderSystem();
@@ -58,6 +58,7 @@ public sealed partial class MainWindow
         HomePage.Visibility = Visibility.Visible;
         AnimateHomeArrival();
         TopBar.Visibility = Visibility.Visible;
+        UpdateShortcutBar();
         HomeHints.Visibility = Home.IsControllerMode ? Visibility.Visible : Visibility.Collapsed;
         Motion.Fade(PageDim, 0, 220, _prefs.ReduceMotion);
         _padName = _padButtons = _wakeValue = _translatorValue = null;
