@@ -661,6 +661,8 @@ public sealed partial class MainWindow
             _sessionTimer?.Start();
             RefreshHero(fetch: false);
             HomeMusic.Set(false, DispatcherQueue);
+            try { BeginLaunch(); }
+            catch (Exception ex) { AppLog.Write($"Schermata di avvio: {ex.Message}"); EndLaunch(); }
         }
         catch (Exception ex)
         {
@@ -672,13 +674,14 @@ public sealed partial class MainWindow
     private void PollSession()
     {
         if (_session is null) return;
-        try { if (_session.Poll()) return; }
+        try { if (_session.Poll()) { UpdateLaunch(); return; } }
         catch (Exception ex) { AppLog.Write($"Sessione: {ex.Message}"); }
         var game = _session.Game;
         var timedOut = _session.TimedOut;
         _sessionTimer?.Stop();
         _session.Dispose();
         _session = null;
+        EndLaunch();
         GameAudio.RestoreAll();
         AppLog.Write(timedOut ? "Finestra del gioco non trovata" : "Gioco chiuso");
         // The game that just closed moves to the front of the dock, like on a console.
