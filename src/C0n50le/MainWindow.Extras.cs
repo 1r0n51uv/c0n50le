@@ -15,7 +15,8 @@ namespace C0n50le;
 
 public sealed partial class MainWindow
 {
-    private bool IntroVisible => IntroLayer.Visibility == Visibility.Visible;
+    // The launch screen counts as the intro: input, music, focus and updates wait while either is up.
+    private bool IntroVisible => IntroLayer.Visibility == Visibility.Visible || LaunchLayer.Visibility == Visibility.Visible;
     private bool TourVisible => TourLayer.Visibility == Visibility.Visible;
     private int _tourIndex;
     private DispatcherQueueTimer? _tourTimer;

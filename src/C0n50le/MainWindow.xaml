@@ -369,6 +369,17 @@
             </Grid>
         </Viewbox>
 
+        <!-- ───────── Launch: the game's background and logo while it starts ───────── -->
+        <Grid x:Name="LaunchLayer" Visibility="Collapsed">
+            <Grid x:Name="LaunchBack" Background="{StaticResource BackdropBrush}">
+                <Image x:Name="LaunchBackdrop" Stretch="UniformToFill" VerticalAlignment="Top"/>
+                <Rectangle Fill="{StaticResource DimBrush}" Opacity=".45"/>
+            </Grid>
+            <Image x:Name="LaunchLogo" Visibility="Collapsed" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock x:Name="LaunchTitle" Visibility="Collapsed" FontSize="76" FontWeight="Bold" TextWrapping="Wrap" TextAlignment="Center"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource TextBrush}"/>
+        </Grid>
+
         <!-- ───────── Intro ───────── -->
         <Grid x:Name="IntroLayer" Visibility="Collapsed" Background="{StaticResource BackdropBrush}">
             <Viewbox x:Name="IntroClassic" Stretch="Uniform">
